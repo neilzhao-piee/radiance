@@ -60,4 +60,4 @@ models:
     kv-cache-dtype: i8
     prefix-cache-mib: 8192
     num-speculative-tokens: 3
-    max-num-batched-tokens: 2048
+    max-num-batched-tokens: 8192  # 2026-12-04 tune: single-seq box, bigger prefill chunks amortize expert transfers; cold prefill 49k 5.1->6.4k t/s, 131k 4.9->6.0k t/s. num-speculative-tokens 4 tried same night, reverted (accept 45-56%, decode flat)
