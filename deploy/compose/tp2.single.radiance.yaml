@@ -9,6 +9,11 @@
 # deploy/compose/tp2.single.radiance.yaml). Edit on .141, then commit back -- the
 # container runs exactly what is on disk here. Backup of the 2026-11-25 state:
 # tp2.single.radiance.yaml.bak-20261126 (same directory).
+#
+# Image is digest-pinned in compose/.env (RADIANCE_IMAGE): as of 2026-12-04 that is
+# stilldeadcode/radiance@sha256:35eeee1966e4f6e04173922e0acbe277ec6f3dc63f123adf43943273b7247db7
+# (v2.4.1); rollback anchor sha256:a70008971617b615ab01cca61d856003160b52c1d73866b0b88420af634cefa2
+# (v2.2.0). Never rely on the floating :latest tag for this box.
 server:
   host: "::"
   port: 8080
@@ -35,12 +40,14 @@ models:
   #   4.6 GiB and dual-seq decode falls to ~166 t/s -- so if concurrency returns,
   #   go back to 2/65536 (longer requests refused with HTTP 400, KV stays covered).
   #   Live single-stream at 150k+ with warm cache: decode 164-207 t/s.
-  # prefix-cache-mib 4096 (2026-11-26): 1024 held only 71,200 tokens in the host
-  #   tier; 150k+ sessions filled it every turn and the log kept reporting
-  #   "kv tiers: ... got no host copy" / "prefix cache: ... erased with no copy
-  #   off the card" (417k evictions counted in two days). 4096 MiB holds ~285k
-  #   tokens. The host pins only the 16 GiB expert pool plus ~2 GiB KV per card
-  #   and has ~48 GiB free, so the larger tier is nearly free.
+  # prefix-cache-mib 8192 (2026-12-04, user-approved; applied in the same recreate
+  #   as the v2.4.1 upgrade). 4096 (~285k tokens) held under two 150k sessions: by
+  #   early December .30 ran ~3 such DSH sessions at once, the host tier overflowed
+  #   and "got no host copy" was back. 8192 ~ 570k tokens covers three; the extra
+  #   4 GiB pinned is cheap (MemAvailable ~44 GiB). Warm right after the upgrade:
+  #   153k/159k requests hit 147,456/151,552 tokens cached (96-97%).
+  #   History (2026-11-26, 1024 -> 4096): 1024 held 71,200 tokens; 150k+ sessions
+  #   evicted every turn, 417k evictions in two days.
   #   Host tuning: CPU governor must be performance (systemd unit cpu-perf.service).
   qwen3.8-flash-next-unsloth-ud-q4_k_xl:
     model: /models/qwen3.8-next-flash-uncensored-iqr-v4.rad  # 2026-11-26 换 uncensored 版（与原版只差 6 组残差流权重，用户 14:07 拍板）
@@ -51,6 +58,6 @@ models:
     placement: expert_tiered
     host-pool-mib: 16384
     kv-cache-dtype: i8
-    prefix-cache-mib: 4096
+    prefix-cache-mib: 8192
     num-speculative-tokens: 3
     max-num-batched-tokens: 2048
