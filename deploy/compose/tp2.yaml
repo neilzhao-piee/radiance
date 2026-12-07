@@ -53,12 +53,18 @@ services:
     volumes:
       - ${RADIANCE_MODELS:?set RADIANCE_MODELS in .env}:/models:ro
       - ${RADIANCE_CHAT_TEMPLATES:-../chat-templates}:/chat-templates:ro
+      # Writable home for prefix-cache-save (models mount is read-only): the host prefix-cache
+      # tier and checkpoint slots are written here on a graceful stop and loaded at the next
+      # start (then deleted). ~8 GiB; disk on this box has ~539 GB free. 2026-12-07.
+      - ${RADIANCE_CACHE:-../cache}:/cache
     configs:
       - source: radiance
         target: /etc/radiance/radiance.yaml
     command: --config /etc/radiance/radiance.yaml
     # A server finishes the step in flight and releases the cards on SIGTERM.
-    stop_grace_period: 60s
+    # 60s -> 180s on 2026-12-07: prefix-cache-save writes the 8 GiB host tier plus checkpoint
+    # slots during the stop; if the grace expires the write is cut and the next start is cold.
+    stop_grace_period: 180s
     healthcheck:
       test: ["CMD", "busybox", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/health"]
       interval: 30s

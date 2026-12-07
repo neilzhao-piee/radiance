@@ -10,10 +10,11 @@
 # container runs exactly what is on disk here. Backup of the 2026-11-25 state:
 # tp2.single.radiance.yaml.bak-20261126 (same directory).
 #
-# Image is digest-pinned in compose/.env (RADIANCE_IMAGE): as of 2026-12-04 that is
-# stilldeadcode/radiance@sha256:35eeee1966e4f6e04173922e0acbe277ec6f3dc63f123adf43943273b7247db7
-# (v2.4.1); rollback anchor sha256:a70008971617b615ab01cca61d856003160b52c1d73866b0b88420af634cefa2
-# (v2.2.0). Never rely on the floating :latest tag for this box.
+# Image is digest-pinned in compose/.env (RADIANCE_IMAGE): as of 2026-12-07 that is
+# stilldeadcode/radiance@sha256:faa9d6fdc7cccf7dd180270893461c48e81061db1df3e2df60a49045daaf8f6a
+# (v2.6.0); rollback anchor stilldeadcode/radiance@sha256:35eeee1966e4f6e04173922e0acbe277ec6f3dc63f123adf43943273b7247db7
+# (v2.4.1, image still on disk). v2.2.0 anchor sha256:a70008971617b615ab01cca61d856003160b52c1d73866b0b88420af634cefa2
+# is also pulled. Never rely on the floating :latest tag for this box.
 server:
   host: "::"
   port: 8080
@@ -61,3 +62,26 @@ models:
     prefix-cache-mib: 8192
     num-speculative-tokens: 3
     max-num-batched-tokens: 8192  # 2026-12-04 tune: single-seq box, bigger prefill chunks amortize expert transfers; cold prefill 49k 5.1->6.4k t/s, 131k 4.9->6.0k t/s. num-speculative-tokens 4 tried same night, reverted (accept 45-56%, decode flat)
+    # vision-tower-placement ram (2026-12-07 tune, v2.6.0): the encoder towers were 857 MiB a
+    #   card in VRAM; the engine's own note (experts-from-host: 7.22 GiB a rank crosses PCIe)
+    #   asks for more VRAM for the experts, and the token embedding already sits in RAM by
+    #   default. Vision on this box is rare (DSH/rakazo send images to .21/.45), and one pass
+    #   reads the tower over the link, so the VRAM goes to the expert plane instead.
+    vision-tower-placement: ram
+    # expert-stats: counts routed experts per layer (prefill vs decode apart) to /tmp inside the
+    #   container every 30 s and at shutdown -- no device work. Feed it back as
+    #   expert-profile + expert-pin-top once a day of real traffic has accumulated
+    #   (2026-12-07: /stats shows 2.89M promotions / 2.88M demotions in 13 h, i.e. the heat
+    #   engine is still shuffling the plane constantly). Pull with: docker cp radiance-tp2:/tmp/expert-stats.json
+    expert-stats: /tmp/expert-stats.json
+    # prefix-cache-save (2026-12-07, v2.6.0): on a graceful stop, write the 8 GiB host tier and
+    #   the checkpoint slots to this file; at start, load it if the model/build/KV layout match,
+    #   then delete it. Nothing written while serving. This is the answer to the cold start
+    #   after a reboot/recreate: a 150k DSH session that used to pay ~50 s of cold prefill
+    #   resumes warm (bench: 81690-token prefix, TTFT 0.3 s after the reload instead of 12.7 s).
+    #   Needs the stop grace in tp2.yaml >= the write time (raised to 180 s; ~8 GiB to NVMe).
+    prefix-cache-save: /cache/prefix-8192.cache
+    # draft-window adaptive TRIED 2026-12-07 (v2.6.0) and REVERTED: bench2 decode mean
+    #   187.6 vs 191.6 fixed (points moved both ways, 156-195), deepbench 49k point fell to
+    #   152 t/s at 53% accept. Depth 3 fixed stays (num-speculative-tokens: 3).
+
