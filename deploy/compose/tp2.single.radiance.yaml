@@ -55,13 +55,18 @@ models:
     tp: 2
     tp-wire: wht6
     max-num-seqs: 1
-    max-model-len: 262144
+    # M1 2026-12-08 context-ceiling sweep: 524288 with static YaRN (upstream validates Flash-Next
+    #   at factor 2, retrieval ~500K). QSA's score plane = max-num-batched-tokens x max_model_len/4,
+    #   capped by arch/qwen4exp_fp8 at 512 Mi elements (2 GiB) -> 8192 rows land exactly on 262144,
+    #   so a wider window has to pay with a smaller prefill chunk.
+    max-model-len: 393216
+    rope-scaling: yarn:1.5:262144
     placement: expert_tiered
     host-pool-mib: 16384
     kv-cache-dtype: i8
     prefix-cache-mib: 8192
     num-speculative-tokens: 3
-    max-num-batched-tokens: 8192  # 2026-12-04 tune: single-seq box, bigger prefill chunks amortize expert transfers; cold prefill 49k 5.1->6.4k t/s, 131k 4.9->6.0k t/s. num-speculative-tokens 4 tried same night, reverted (accept 45-56%, decode flat)
+    max-num-batched-tokens: 2048  # 2026-12-04 tune: single-seq box, bigger prefill chunks amortize expert transfers; cold prefill 49k 5.1->6.4k t/s, 131k 4.9->6.0k t/s. num-speculative-tokens 4 tried same night, reverted (accept 45-56%, decode flat)
     # vision-tower-placement ram (2026-12-07 tune, v2.6.0): the encoder towers were 857 MiB a
     #   card in VRAM; the engine's own note (experts-from-host: 7.22 GiB a rank crosses PCIe)
     #   asks for more VRAM for the experts, and the token embedding already sits in RAM by
