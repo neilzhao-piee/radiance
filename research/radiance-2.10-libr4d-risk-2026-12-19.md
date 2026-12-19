@@ -108,4 +108,5 @@
 ### 遗留与后续（2026-12-19 晚更新）
 - 两镜像（2.10.0/2.10.1）已 pull 到 .141 本地，下次试验不用重拉。
 - **复查上游**：①trellis-gated 崩溃**已有 issue** #1343（评论里连机型/镜像 digest 都和我们一样）+ #1382/#1389，作者 12-18 注记**已修随下个 release**（merge via #1338）；main 未推新提交、无 2.10.2 镜像 → 不重复投①，只在 #1343 补确认评论（草稿 `.30:/root/radiance-upgrade-2101/issue-B-comment-on-1343.md`）。②（~41k 档 draft-acc 回退）查重无重复 → 新 issue 草稿 `.30:/root/radiance-upgrade-2101/issue-A-mtp-acceptance-regression.md`（内嵌复现脚本，含 `--draft-min-accept/--draft-max-lanes` 适用性一问）。
-- 等 2.10.2+；重验顺序：--check → **compose run 前台真启动**（--check 查不出 band-resolve 崩溃）→ recreate → 行名 grep → greedy → deepbench（**41k 档必测**）。
+- - GitHub 公开留档：回归=#1（https://github.com/neilzhao-piee/radiance/issues/1）、已知问题=#2（https://github.com/neilzhao-piee/radiance/issues/2，注明上游已修待 release）。
+等 2.10.2+；重验顺序：--check → **compose run 前台真启动**（--check 查不出 band-resolve 崩溃）→ recreate → 行名 grep → greedy → deepbench（**41k 档必测**）。
